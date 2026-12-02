@@ -13,46 +13,54 @@ export const GOAL_COINS = 500; // earn this much total by the end of Year 1
 // seasons: growth multiplier per season index [Spring, Summer, Autumn, Winter]
 // appetite: fertility a harvest takes out of the soil
 // thirst: moisture the crop drinks per day while growing
+// family: crop family for rotation — soil remembers the last family
+// harvested from a bed and rewards a change of family next planting.
 export const CROPS = {
   radish: {
     name: 'Radish', seed: 3, sell: 9, days: 2, appetite: 8, thirst: 14,
-    seasons: [1.3, 1.0, 1.3, 0.5], color: '#e5484d', leaf: '#3e9b4f',
+    seasons: [1.3, 1.0, 1.3, 0.5], color: '#e5484d', leaf: '#3e9b4f', family: 'root',
     blurb: 'Fast and cheerful. Loves spring and autumn.',
   },
   carrot: {
     name: 'Carrot', seed: 5, sell: 15, days: 3, appetite: 10, thirst: 12,
-    seasons: [1.2, 1.0, 1.2, 0.6], color: '#f08c2e', leaf: '#4aa855',
+    seasons: [1.2, 1.0, 1.2, 0.6], color: '#f08c2e', leaf: '#4aa855', family: 'root',
     blurb: 'Steady earner, happy most of the year.',
   },
   sunflower: {
     name: 'Sunflower', seed: 6, sell: 22, days: 4, appetite: 12, thirst: 16,
-    seasons: [1.0, 1.4, 0.8, 0.3], color: '#f5c542', leaf: '#57a047',
-    blurb: 'Summer star. Neighbours grow 15% faster beside it.',
+    seasons: [1.0, 1.4, 0.8, 0.3], color: '#f5c542', leaf: '#57a047', family: 'flower',
+    blurb: 'Summer star. Neighbours grow 15% faster beside it, and its bees pollinate them.',
     companion: true,
   },
   tomato: {
     name: 'Tomato', seed: 8, sell: 32, days: 5, appetite: 16, thirst: 20,
-    seasons: [0.9, 1.4, 0.9, 0.2], color: '#d93b2b', leaf: '#3f8f46',
+    seasons: [0.9, 1.4, 0.9, 0.2], color: '#d93b2b', leaf: '#3f8f46', family: 'fruit',
     blurb: 'Thirsty, slow, and worth it in summer.',
   },
   pumpkin: {
     name: 'Pumpkin', seed: 12, sell: 58, days: 7, appetite: 22, thirst: 18,
-    seasons: [0.7, 1.0, 1.5, 0.3], color: '#e87e1e', leaf: '#5d9c4a',
+    seasons: [0.7, 1.0, 1.5, 0.3], color: '#e87e1e', leaf: '#5d9c4a', family: 'fruit',
     blurb: 'The autumn payday. Feed the soil first.',
   },
   moonberry: {
     name: 'Moonberry', seed: 15, sell: 74, days: 6, appetite: 18, thirst: 15,
-    seasons: [0.8, 0.8, 1.1, 1.3], color: '#7a5fd0', leaf: '#4a7d8f',
+    seasons: [0.8, 0.8, 1.1, 1.3], color: '#7a5fd0', leaf: '#4a7d8f', family: 'berry',
     blurb: 'Glows in the cold. The only crop that loves winter.',
     unlockEarned: 150,
   },
   starmelon: {
     name: 'Star Melon', seed: 18, sell: 98, days: 8, appetite: 24, thirst: 22,
-    seasons: [0.8, 1.35, 1.1, 0.2], color: '#3f9e63', leaf: '#4c9950',
+    seasons: [0.8, 1.35, 1.1, 0.2], color: '#3f9e63', leaf: '#4c9950', family: 'fruit',
     blurb: 'The long game: eight thirsty days, the best payday in the garden.',
     unlockEarned: 250,
   },
 };
+
+// Rotation, bees, and golden harvests (round-3 additions).
+export const ROTATION_BONUS = 1.2;   // fresh family after a harvest: +20% growth
+export const TIRED_SOIL = 0.85;      // same family again: -15% growth
+export const GOLDEN_CHANCE = 0.08;   // a ripening crop turns golden: double yield
+export const ORDERS_PER_SEASON = 3;  // market orders posted each season
 export const CROP_ORDER = ['radish', 'carrot', 'sunflower', 'tomato', 'pumpkin', 'moonberry', 'starmelon'];
 
 // moistureDelta: added to every tile at dawn. growth: global growth multiplier.

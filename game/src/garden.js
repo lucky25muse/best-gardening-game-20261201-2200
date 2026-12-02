@@ -4,6 +4,7 @@
 import {
   COLS, ROWS, CROPS, WEATHER, WATER_AMOUNT, COMPOST_COST, COMPOST_AMOUNT,
   GROW_MOISTURE_MIN, SOGGY, PEST_CHANCE, YEAR_DAYS, GOAL_COINS,
+  ROTATION_BONUS, TIRED_SOIL, GOLDEN_CHANCE,
 } from './config.js';
 import { tileAt, seasonOf, logLine } from './state.js';
 import { pickWeighted } from './rng.js';
@@ -27,9 +28,16 @@ export function plantSeed(state, x, y, cropId) {
   tile.crop = cropId;
   tile.growth = 0.02;
   tile.pest = false;
+  tile.pollinated = false;
+  tile.golden = false;
+  // Rotation: soil remembers the last family harvested here. A fresh
+  // family grows 20% faster; repeating the family tires the soil.
+  const family = CROPS[cropId].family;
+  tile.rotated = !!tile.lastFamily && tile.lastFamily !== family;
+  tile.tired = !!tile.lastFamily && tile.lastFamily === family;
   tile.plantedDay = state.day;
   state.stats.planted += 1;
-  return { type: 'plant', x, y, cropId };
+  return { type: 'plant', x, y, cropId, rotated: tile.rotated, tired: tile.tired };
 }
 
 export function waterTile(state, x, y) {
@@ -58,17 +66,25 @@ export function compostTile(state, x, y) {
 export function shovelTile(state, x, y) {
   const tile = tileAt(state, x, y);
   if (!tile || !tile.crop) return null;
+  tile.lastFamily = CROPS[tile.crop].family; // the soil still remembers
   tile.crop = null;
   tile.growth = 0;
   tile.pest = false;
+  tile.pollinated = false;
+  tile.golden = false;
+  tile.rotated = false;
+  tile.tired = false;
   return { type: 'shovel', x, y };
 }
 
-// Quality stars from soil fertility at harvest: 1..3, price multiplier.
+// Quality stars at harvest: 1..3 from soil fertility, +1 (capped at 3)
+// when sunflower bees pollinated the crop.
 export function harvestQuality(tile) {
-  if (tile.fertility >= 75) return 3;
-  if (tile.fertility >= 45) return 2;
-  return 1;
+  let stars = 1;
+  if (tile.fertility >= 75) stars = 3;
+  else if (tile.fertility >= 45) stars = 2;
+  if (tile.pollinated) stars = Math.min(3, stars + 1);
+  return stars;
 }
 
 export function harvestTile(state, x, y) {
@@ -76,13 +92,21 @@ export function harvestTile(state, x, y) {
   if (!tile || !tile.crop || tile.growth < 1) return null;
   const crop = CROPS[tile.crop];
   const stars = harvestQuality(tile);
-  state.harvest[tile.crop] = (state.harvest[tile.crop] ?? 0) + 1;
+  const golden = !!tile.golden;
+  // A golden crop yields double: two into the basket.
+  state.harvest[tile.crop] = (state.harvest[tile.crop] ?? 0) + (golden ? 2 : 1);
   tile.fertility = Math.max(0, tile.fertility - crop.appetite);
+  tile.lastFamily = crop.family;
   tile.crop = null;
   tile.growth = 0;
   tile.pest = false;
+  tile.pollinated = false;
+  tile.golden = false;
+  tile.rotated = false;
+  tile.tired = false;
   state.stats.harvested += 1;
-  return { type: 'harvest', x, y, cropId: crop.name, stars };
+  if (golden) state.stats.goldenHarvested = (state.stats.goldenHarvested ?? 0) + 1;
+  return { type: 'harvest', x, y, cropId: crop.name, stars, golden };
 }
 
 export function shooPest(state, x, y) {
@@ -110,10 +134,28 @@ function companionBoost(state, x, y) {
   return 1;
 }
 
+// Bees: a budding-or-older sunflower (growth >= 0.7) sends bees to its
+// leafy neighbours. A pollinated crop harvests with +1 quality star.
+function beeVisit(state, x, y) {
+  const tile = tileAt(state, x, y);
+  if (!tile || !tile.crop || tile.pollinated || tile.growth < 0.4) return false;
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      if (dx === 0 && dy === 0) continue;
+      const n = tileAt(state, x + dx, y + dy);
+      if (n && n.crop === 'sunflower' && n.growth >= 0.7) {
+        tile.pollinated = true;
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Advance one full day: weather lands, soil drinks, crops grow, pests
 // wander in, the calendar turns. Returns a summary for the day-end card.
 export function advanceDay(state) {
-  const summary = { grown: 0, ripened: [], pests: 0, died: [] };
+  const summary = { grown: 0, ripened: [], pests: 0, died: [], bees: 0, golden: [] };
   state.weather = state.forecast;
   const weather = WEATHER[state.weather];
   const season = seasonOf(state.day);
@@ -136,18 +178,33 @@ export function advanceDay(state) {
         else if (tile.moisture > SOGGY) rate *= 0.6;
         rate *= 0.7 + 0.6 * (tile.fertility / 100);
         rate *= companionBoost(state, x, y);
+        if (tile.rotated) rate *= ROTATION_BONUS;
+        else if (tile.tired) rate *= TIRED_SOIL;
         if (rate > 0) {
           tile.growth = Math.min(1, tile.growth + rate);
           summary.grown += 1;
-          if (tile.growth >= 1) summary.ripened.push(crop.name);
+          if (tile.growth >= 1) {
+            summary.ripened.push(crop.name);
+            // Golden moment: a ripening crop sometimes turns golden.
+            if (state.rng() < GOLDEN_CHANCE) {
+              tile.golden = true;
+              summary.golden.push(crop.name);
+            }
+          }
         }
       }
+      if (beeVisit(state, x, y)) summary.bees += 1;
       // Frost can kill a young, dry crop.
       if (state.weather === 'frost' && tile.growth < 0.4 && tile.moisture < 20 && state.rng() < 0.35) {
         summary.died.push(crop.name);
+        tile.lastFamily = crop.family;
         tile.crop = null;
         tile.growth = 0;
         tile.pest = false;
+        tile.pollinated = false;
+        tile.golden = false;
+        tile.rotated = false;
+        tile.tired = false;
         continue;
       }
       if (tile.crop && !tile.pest && tile.growth >= 0.15 && state.rng() < PEST_CHANCE[season]) {

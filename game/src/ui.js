@@ -179,6 +179,12 @@ export function buildUi(root, cb) {
   refs.sellBtn.addEventListener('click', () => cb.onSell());
   side.append(refs.sellBtn);
 
+  side.append(el('h2', '', '📋 Market Orders'));
+  refs.orders = el('div', 'orders');
+  side.append(refs.orders);
+  refs.reputation = el('div', 'reputation', '');
+  side.append(refs.reputation);
+
   side.append(el('h2', '', '🏆 Goal'));
   refs.goalBar = el('div', 'goal-bar');
   refs.goalFill = el('div', 'goal-fill');
@@ -233,6 +239,9 @@ function buildHelpOverlay(cb) {
     ['🍂 Feed the soil', 'Every harvest tires the soil. Compost (4 coins) restores fertility; resting a bed helps a little too.'],
     ['🐛 Pests', 'Aphids stop growth. Click them with the Hand to shoo them away.'],
     ['🗓 Seasons', 'Spring, Summer, Autumn, Winter — 10 days each. Crops grow faster and sell for more in their favourite season. Watch the calendar and tomorrow\'s forecast!'],
+    ['📋 Market orders', 'Each season the market posts 3 orders. Sell a basket holding the ordered crop and quantity before the season ends to earn the bonus coins and a reputation star.'],
+    ['↻ Rotation', 'Soil remembers the last crop family (root, fruit, flower, berry). Plant a different family next for +20% growth (green ↻ badge); repeating the family tires the soil (-15%).'],
+    ['🐝 Bees & golden crops', 'Budding sunflowers send bees to leafy neighbours — pollinated crops harvest with +1 quality star. And now and then a ripening crop turns ★ GOLDEN ★: harvest it for double yield!'],
     ['🏆 Goal', 'Earn 500 coins in total to become a Master Gardener. Earnings unlock Moonberry and Star Melon seeds, the 3×3 Big Can, and a dawn Sprinkler.'],
   ];
   for (const [head, body] of rows) {
@@ -330,6 +339,29 @@ export function refreshUi(refs, state, muted) {
   refs.sellBtn.textContent = value > 0 ? `Sell basket · ${value} 🪙` : 'Sell basket';
   refs.sellBtn.disabled = value === 0;
 
+  // market orders: progress counts the basket plus ripe beds
+  refs.orders.innerHTML = '';
+  const orders = state.orders ?? [];
+  if (!orders.length) {
+    refs.orders.append(el('div', 'basket-empty', 'New orders arrive with the season.'));
+  } else {
+    for (const order of orders) {
+      const inBasket = state.harvest[order.cropId] ?? 0;
+      const ripe = state.tiles.filter((t) => t.crop === order.cropId && t.growth >= 1).length;
+      const row = el('div', 'basket-row order-row' + (order.done ? ' done' : ''));
+      const icon = document.createElement('canvas');
+      icon.width = 24; icon.height = 24;
+      drawCropIcon(icon, order.cropId);
+      const label = order.done
+        ? `${CROPS[order.cropId].name} ×${order.qty} — filled!`
+        : `${CROPS[order.cropId].name} ${Math.min(inBasket + ripe, order.qty)}/${order.qty} (basket ${inBasket})`;
+      row.append(icon, el('span', '', label), el('span', 'basket-price', order.done ? '★' : `+${order.bonus} 🪙`));
+      refs.orders.append(row);
+    }
+  }
+  const rep = state.reputation ?? 0;
+  refs.reputation.textContent = rep > 0 ? `Market reputation: ${'★'.repeat(Math.min(rep, 10))} (${rep} orders filled)` : 'Fill orders to earn market reputation stars.';
+
   const pct = Math.min(100, (state.earned / GOAL_COINS) * 100);
   refs.goalFill.style.width = `${pct}%`;
   refs.goalText.textContent = state.won
@@ -354,8 +386,13 @@ export function refreshUi(refs, state, muted) {
   if (tile && tile.crop) {
     const stage = growthStage(tile);
     hint = `${CROPS[tile.crop].name} · ${STAGE_NAMES[stage]} · moisture ${Math.round(tile.moisture)} · fertility ${Math.round(tile.fertility)}${tile.pest ? ' · 🐛 pests! Shoo them with the Hand' : ''}${stage === 4 ? ' · click with Hand to harvest!' : ''}`;
+    if (tile.golden && stage === 4) hint += ' · ★ GOLDEN — double yield!';
+    if (tile.pollinated) hint += ' · 🐝 pollinated (+1★)';
+    if (tile.rotated) hint += ' · ↻ rotation bonus +20%';
+    else if (tile.tired) hint += ' · tired soil (same family, -15%)';
   } else if (tile) {
     hint = `Empty bed · moisture ${Math.round(tile.moisture)} · fertility ${Math.round(tile.fertility)}`;
+    if (tile.lastFamily) hint += ` · last family: ${tile.lastFamily} — plant a different family for ↻ +20%`;
   }
   const tool = TOOLS.find((t) => t.id === state.tool);
   if (state.tool === 'seed') hint += ` — planting ${CROPS[state.seedChoice].name} (${state.seeds[state.seedChoice] ?? 0} seeds)`;
@@ -371,6 +408,8 @@ export function showSummary(refs, state, summary) {
   const w = WEATHER[state.weather];
   lines.push(`Today: ${w.icon} ${w.name}. Tomorrow: ${WEATHER[state.forecast].icon} ${WEATHER[state.forecast].name}.`);
   if (summary.ripened.length) lines.push(`✨ Ripened: ${summary.ripened.join(', ')} — harvest with the Hand!`);
+  if (summary.golden?.length) lines.push(`★ GOLDEN: ${summary.golden.join(', ')} turned golden — double yield at harvest!`);
+  if (summary.bees) lines.push(`🐝 Bees pollinated ${summary.bees} crop${summary.bees > 1 ? 's' : ''} (+1 quality star).`);
   if (summary.pests) lines.push(`🐛 ${summary.pests} bed${summary.pests > 1 ? 's' : ''} got aphids — shoo them!`);
   if (summary.died.length) lines.push(`🥀 Frost took: ${summary.died.join(', ')}.`);
   if (!summary.ripened.length && !summary.pests && !summary.died) lines.push('A quiet night. The garden grows on.');

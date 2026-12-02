@@ -198,6 +198,45 @@ export function createRenderer(canvas) {
       ctx.beginPath(); ctx.arc(cx + 24, r.y + 20, 2.6 + s * 1.6, 0, Math.PI * 2); ctx.fill();
       ctx.beginPath(); ctx.arc(cx - 28, r.y + 30, 2 + s * 1.2, 0, Math.PI * 2); ctx.fill();
     }
+    // Golden crop: a pulsing gold halo + star so it reads at a glance.
+    if (tile.golden && stage === 4) {
+      const pulse = 0.5 + 0.5 * Math.sin(time / 200 + index);
+      ctx.strokeStyle = `rgba(255,190,40,${0.55 + 0.4 * pulse})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(cx, r.y + r.h - 58, 26 + pulse * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#ffbe28';
+      ctx.font = 'bold 15px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('★ GOLDEN ★', cx, r.y + 13);
+    }
+    // Bees: sunflowers draw a little orbiting trio; pollinated
+    // neighbours carry one bee so the +1 star link is visible.
+    if (tile.crop === 'sunflower' && stage >= 3) drawBees(cx, r.y + r.h - 78, time, index, 3);
+    else if (tile.pollinated && stage >= 2) drawBees(cx, r.y + r.h - 66, time, index, 1);
+    // Rotation badges: green ↻ for fresh-family soil, brown for tired.
+    if (tile.rotated || tile.tired) {
+      ctx.fillStyle = tile.rotated ? '#3e9b4f' : '#8a6a3f';
+      ctx.beginPath(); ctx.arc(r.x + 14, r.y + 14, 9, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = 'bold 11px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('↻', r.x + 14, r.y + 14.5);
+    }
+  }
+
+  function drawBees(cx, cy, time, index, count) {
+    for (let i = 0; i < count; i++) {
+      const a = time / 420 + index * 1.3 + i * (Math.PI * 2 / count);
+      const bx = cx + Math.cos(a) * 22;
+      const by = cy + Math.sin(a) * 8 + Math.sin(time / 130 + i * 2) * 2;
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.beginPath(); ctx.ellipse(bx - 2, by - 3, 4, 2.2, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(bx + 2, by - 3, 4, 2.2, 0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#f5c542';
+      ctx.beginPath(); ctx.ellipse(bx, by, 4.6, 3.4, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3d2b12';
+      ctx.fillRect(bx - 1, by - 3, 2, 6);
+    }
   }
 
   function drawPests(r, time, index) {

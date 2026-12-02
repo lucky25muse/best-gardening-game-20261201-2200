@@ -13,6 +13,9 @@ function setTile(state, x, y, crop, growth, moisture = 65, fertility = 70, pest 
   tile.pest = pest;
   return tile;
 }
+function flag(state, x, y, patch) {
+  Object.assign(state.tiles[y * 6 + x], patch);
+}
 function soil(state, x, y, moisture, fertility) {
   const tile = state.tiles[y * 6 + x];
   tile.moisture = moisture;
@@ -56,7 +59,23 @@ function coverScene(seed) {
   setTile(s, 3, 3, 'sunflower', 0.22, 73, 78);
   setTile(s, 4, 3, 'tomato', 0.95, 61, 67);
   setTile(s, 5, 3, 'starmelon', 0.75, 70, 89);
-  s.log = ['Sold: Tomato ×2 (+80) — 80 coins.', 'Big Can unlocked — watering now covers 3×3 beds!', 'Aphids moved into a carrot bed!'];
+  // round-3 systems on show: golden ripe tomato, bee-pollinated
+  // neighbours of the sunflowers, rotation badges, market orders
+  flag(s, 0, 1, { golden: true });
+  flag(s, 1, 0, { pollinated: true });
+  flag(s, 2, 1, { pollinated: true });
+  flag(s, 2, 2, { pollinated: true });
+  flag(s, 3, 0, { rotated: true });
+  flag(s, 4, 0, { rotated: true });
+  flag(s, 1, 2, { tired: true });
+  s.orders = [
+    { cropId: 'tomato', qty: 3, bonus: 68, done: false, season: 1 },
+    { cropId: 'sunflower', qty: 2, bonus: 36, done: false, season: 1 },
+    { cropId: 'radish', qty: 4, bonus: 32, done: true, season: 1 },
+  ];
+  s.ordersSeason = 1;
+  s.reputation = 2;
+  s.log = ['★ GOLDEN Tomato ripened — double yield at harvest!', '🐝 Bees pollinated 3 crops (+1 quality star).', '📋 Summer market orders: Tomato ×3 (+68), Sunflower ×2 (+36).'];
   return { state: s, fx: [{ kind: 'water', x: 2, y: 1 }] };
 }
 
@@ -74,29 +93,38 @@ function springScene(seed) {
   s.speed = 0;
   setTile(s, 0, 0, 'radish', 0.3, 88, 72);
   setTile(s, 1, 0, 'radish', 0.18, 90, 68);
-  soil(s, 2, 0, 86, 80);
-  soil(s, 3, 0, 84, 64);
+  setTile(s, 2, 0, 'carrot', 0.42, 86, 80);
+  setTile(s, 3, 0, 'radish', 0.55, 84, 64);
   setTile(s, 4, 0, 'carrot', 0.06, 87, 75);
-  soil(s, 5, 0, 82, 70);
+  setTile(s, 5, 0, 'sunflower', 0.24, 82, 70);
   setTile(s, 0, 1, 'carrot', 0.22, 89, 71);
-  soil(s, 1, 1, 85, 66);
+  setTile(s, 1, 1, 'radish', 0.66, 85, 66);
   setTile(s, 2, 1, 'radish', 0.5, 91, 73);
-  soil(s, 3, 1, 88, 78);
-  soil(s, 4, 1, 83, 62);
+  setTile(s, 3, 1, 'carrot', 0.08, 88, 78);
+  setTile(s, 4, 1, 'sunflower', 0.48, 83, 62);
   setTile(s, 5, 1, 'radish', 0.1, 86, 69);
-  soil(s, 0, 2, 84, 74);
+  setTile(s, 0, 2, 'carrot', 0.58, 84, 74);
   setTile(s, 1, 2, 'carrot', 0.12, 88, 67);
-  soil(s, 2, 2, 87, 79);
-  soil(s, 3, 2, 85, 71);
+  setTile(s, 2, 2, 'sunflower', 0.72, 87, 79);
+  setTile(s, 3, 2, 'radish', 0.8, 85, 71);
   setTile(s, 4, 2, 'radish', 0.38, 90, 76);
-  soil(s, 5, 2, 82, 65);
+  setTile(s, 5, 2, 'carrot', 0.44, 82, 65);
   setTile(s, 0, 3, 'radish', 0.05, 86, 70);
-  soil(s, 1, 3, 84, 73);
-  soil(s, 2, 3, 88, 68);
+  setTile(s, 1, 3, 'sunflower', 0.16, 84, 73);
+  setTile(s, 2, 3, 'carrot', 0.34, 88, 68);
   setTile(s, 3, 3, 'carrot', 0.28, 87, 74);
-  soil(s, 4, 3, 83, 77);
-  soil(s, 5, 3, 85, 63);
-  s.log = ['Welcome to Sunpatch Garden! Pick a seed, then click a bed.', 'Rain today — every bed drinks for free.'];
+  setTile(s, 4, 3, 'radish', 0.9, 83, 77);
+  setTile(s, 5, 3, 'sunflower', 0.3, 85, 63);
+  flag(s, 3, 2, { pollinated: true });
+  flag(s, 4, 3, { rotated: true });
+  flag(s, 0, 2, { rotated: true });
+  s.orders = [
+    { cropId: 'radish', qty: 3, bonus: 26, done: false, season: 0 },
+    { cropId: 'carrot', qty: 2, bonus: 28, done: false, season: 0 },
+    { cropId: 'sunflower', qty: 2, bonus: 36, done: false, season: 0 },
+  ];
+  s.ordersSeason = 0;
+  s.log = ['Welcome to Sunpatch Garden! Pick a seed, then click a bed.', '📋 Spring market orders: Radish ×3 (+26), Carrot ×2 (+28).', 'Rain today — every bed drinks for free.'];
   return { state: s, fx: [{ kind: 'plant', x: 3, y: 1 }] };
 }
 
@@ -136,8 +164,20 @@ function harvestScene(seed) {
   setTile(s, 3, 3, 'moonberry', 0.85, 67, 87);
   setTile(s, 4, 3, 'tomato', 0.45, 60, 72);
   setTile(s, 5, 3, 'pumpkin', 0.2, 64, 89);
-  s.log = ['✨ Ripened: Pumpkin, Tomato, Carrot — harvest with the Hand!', 'Sprinkler unlocked — every bed gets +12 moisture at dawn!'];
-  return { state: s, fx: [{ kind: 'harvest', x: 2, y: 1, text: 'Pumpkin! ★★★' }] };
+  flag(s, 2, 1, { golden: true });
+  flag(s, 5, 2, { golden: true });
+  flag(s, 3, 0, { pollinated: true });
+  flag(s, 0, 0, { rotated: true });
+  flag(s, 4, 2, { rotated: true });
+  s.orders = [
+    { cropId: 'pumpkin', qty: 3, bonus: 114, done: false, season: 2 },
+    { cropId: 'starmelon', qty: 2, bonus: 128, done: false, season: 2 },
+    { cropId: 'carrot', qty: 3, bonus: 37, done: true, season: 2 },
+  ];
+  s.ordersSeason = 2;
+  s.reputation = 4;
+  s.log = ['★ GOLDEN Pumpkin ripened — double yield at harvest!', '✨ Ripened: Pumpkin, Tomato, Carrot — harvest with the Hand!', '📋 Autumn order: Pumpkin ×3 (+114 bonus).'];
+  return { state: s, fx: [{ kind: 'harvest', x: 2, y: 1, text: '★ GOLDEN Pumpkin! ×2' }] };
 }
 
 function winterScene(seed) {
@@ -177,7 +217,16 @@ function winterScene(seed) {
   setTile(s, 3, 3, 'carrot', 0.6, 52, 74);
   setTile(s, 4, 3, 'moonberry', 0.65, 57, 85);
   setTile(s, 5, 3, 'radish', 0.5, 54, 70);
-  s.log = ['Goal reached — you are a Master Gardener!', 'Frost tonight: young dry crops are at risk.'];
+  flag(s, 0, 0, { golden: true });
+  flag(s, 4, 2, { rotated: true });
+  flag(s, 1, 1, { rotated: true });
+  s.orders = [
+    { cropId: 'moonberry', qty: 3, bonus: 143, done: false, season: 3 },
+    { cropId: 'radish', qty: 3, bonus: 26, done: true, season: 3 },
+  ];
+  s.ordersSeason = 3;
+  s.reputation = 6;
+  s.log = ['Goal reached — you are a Master Gardener!', '★ GOLDEN Moonberry glows in the frost — double yield!', '📋 Winter order: Moonberry ×3 (+143 bonus).'];
   return { state: s, fx: [{ kind: 'water', x: 3, y: 2 }] };
 }
 

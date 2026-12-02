@@ -6,7 +6,14 @@ import { makeRng } from './rng.js';
 const SAVE_KEY = 'sunpatch-garden-save-v1';
 
 export function emptyTile() {
-  return { crop: null, growth: 0, moisture: 45, fertility: 70, pest: false, plantedDay: -1 };
+  return {
+    crop: null, growth: 0, moisture: 45, fertility: 70, pest: false, plantedDay: -1,
+    lastFamily: null, // family last harvested here (rotation memory)
+    rotated: false,   // planted into fresh-family soil: growth bonus
+    tired: false,     // planted into same-family soil: growth penalty
+    pollinated: false, // visited by sunflower bees: +1 quality star
+    golden: false,    // golden ripe crop: double yield at harvest
+  };
 }
 
 export function createState(seed = 20261202) {
@@ -30,7 +37,10 @@ export function createState(seed = 20261202) {
     seedChoice: 'radish',
     cursor: { x: 2, y: 1 },
     unlocks: {},
-    stats: { planted: 0, harvested: 0, watered: 0, pestsShooed: 0 },
+    orders: [],           // this season's market orders (see economy.js)
+    ordersSeason: -1,     // season index the orders belong to
+    reputation: 0,        // completed orders, shown as market stars
+    stats: { planted: 0, harvested: 0, watered: 0, pestsShooed: 0, ordersDone: 0, goldenHarvested: 0 },
     log: ['Welcome to Sunpatch Garden! Pick a seed, then click a bed.'],
     won: false,
     over: false,

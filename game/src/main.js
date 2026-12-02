@@ -5,7 +5,7 @@
 import { DAY_SECONDS, GOAL_COINS } from './config.js';
 import { createState, loadGame, saveGame, clearSave, hasSave, tileAt, logLine } from './state.js';
 import { plantSeed, waterTile, compostTile, shovelTile, harvestTile, shooPest, advanceDay } from './garden.js';
-import { buySeed, sellBasket, checkUnlocks } from './economy.js';
+import { buySeed, sellBasket, checkUnlocks, ensureOrders } from './economy.js';
 import { createRenderer } from './render.js';
 import { buildUi, refreshUi, showSummary } from './ui.js';
 import { attachInput } from './input.js';
@@ -103,7 +103,11 @@ const callbacks = {
     let ev = null;
     if (state.tool === 'seed') {
       ev = plantSeed(state, x, y, state.seedChoice);
-      if (ev) { renderer.spawnFx('plant', x, y); sfx.plant(); }
+      if (ev) {
+        renderer.spawnFx('plant', x, y); sfx.plant();
+        if (ev.rotated) logLine(state, '↻ Fresh-family soil — rotation bonus +20% growth!');
+        else if (ev.tired) logLine(state, 'Tired soil: same family as last time (-15%). Rotate families for a bonus.');
+      }
       else if ((state.seeds[state.seedChoice] ?? 0) <= 0) {
         logLine(state, `No ${state.seedChoice} seeds left — buy more in the shop!`);
         sfx.denied();
@@ -127,8 +131,9 @@ const callbacks = {
       else {
         ev = harvestTile(state, x, y);
         if (ev) {
-          renderer.spawnFx('harvest', x, y, `${ev.cropId}! ${'★'.repeat(ev.stars)}`);
-          sfx.harvest();
+          renderer.spawnFx('harvest', x, y, ev.golden ? `★ GOLDEN ${ev.cropId}! ×2` : `${ev.cropId}! ${'★'.repeat(ev.stars)}`);
+          if (ev.golden) { sfx.unlock(); logLine(state, `★ Golden ${ev.cropId} harvested — double yield!`); }
+          else sfx.harvest();
         }
       }
     }
@@ -155,6 +160,7 @@ function showWin() {
 function startPlaying() {
   playing = true;
   summaryOpen = false;
+  ensureOrders(state);
   refs.titleOverlay.classList.add('hidden');
   refs.helpOverlay.classList.add('hidden');
   refs.winOverlay.classList.add('hidden');
@@ -168,6 +174,8 @@ function startPlaying() {
 function endDay() {
   const summary = advanceDay(state);
   sfx.dayEnd();
+  ensureOrders(state); // a new season posts fresh market orders
+  if (summary.golden?.length) sfx.unlock();
   const newly = checkUnlocks(state);
   if (newly.length) sfx.unlock();
   if (state.won) showWin();
